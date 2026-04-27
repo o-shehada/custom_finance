@@ -1,0 +1,57 @@
+[
+ {
+  "docstatus": 0,
+  "doctype": "Client Script",
+  "dt": "HD Ticket",
+  "enabled": 1,
+  "modified": "2025-09-15 21:42:49.100818",
+  "module": "Helpdesk",
+  "name": "New HD Customer",
+  "script": "frappe.ui.form.on('HD Ticket', {\r\n  refresh(frm) {\r\n    if (frm.is_new() && !frm.doc.contact) {\r\n      frm.add_custom_button('New Contact', () => {\r\n        const d = new frappe.ui.Dialog({\r\n          title: 'Create Contact',\r\n          fields: [\r\n            {label:'Full Name', fieldname:'name', fieldtype:'Data', reqd:1},\r\n            {label:'Email',     fieldname:'email', fieldtype:'Data', options:'Email'},\r\n            {label:'Mobile',    fieldname:'phone', fieldtype:'Data'}\r\n          ],\r\n          primary_action_label: 'Create',\r\n          primary_action: (v) => {\r\n            frappe.call({\r\n              method: 'frappe.client.insert',\r\n              args: {\r\n                doc: {\r\n                  doctype: 'Contact',\r\n                  first_name: v.name,\r\n                  email_ids: v.email ? [{email_id: v.email, is_primary: 1}] : [],\r\n                  phone_nos: v.phone ? [{phone: v.phone, is_primary_mobile_no: 1}] : []\r\n                }\r\n              }\r\n            }).then(r => {\r\n              frm.set_value('contact', r.message.name);\r\n              frappe.show_alert({message:'Contact created', indicator:'green'});\r\n              d.hide();\r\n            });\r\n          }\r\n        });\r\n        d.show();\r\n      }, 'Create');\r\n    }\r\n  }\r\n});\r\n",
+  "view": "Form"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Client Script",
+  "dt": "Top-up Transactions",
+  "enabled": 0,
+  "modified": "2025-01-18 17:10:59.202878",
+  "module": "custom_finance",
+  "name": "Top-up Transactions",
+  "script": "frappe.ui.form.on('Top-up Transactions', {\r\n    operation_type: function(frm) {\r\n        // Check if there are any rows in the transactions_account table\r\n        if (frm.doc.transactions_account && frm.doc.transactions_account.length > 0) {\r\n            // Set the operation_type field for the first row in the transactions_account table\r\n            frm.doc.transactions_account[0].operation_type = frm.doc.operation_type;\r\n\r\n            // Refresh the field in the table to reflect the changes\r\n            frm.refresh_field('transactions_account');\r\n        }\r\n    },\r\n    account: function(frm) {\r\n        // Check if there are any rows in the transactions_account table\r\n        if (frm.doc.transactions_account && frm.doc.transactions_account.length > 0) {\r\n            // Set the account field for the first row in the transactions_account table\r\n            frm.doc.transactions_account[0].account = frm.doc.account;\r\n\r\n            // Refresh the field in the table to reflect the changes\r\n            frm.refresh_field('transactions_account');\r\n        }\r\n    }\r\n});\r\n",
+  "view": "Form"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Client Script",
+  "dt": "Lead Onboarding",
+  "enabled": 0,
+  "modified": "2025-02-03 17:51:39.068819",
+  "module": "CRM",
+  "name": "lead",
+  "script": "// Client Script for Lead Onboarding doctype in ERPNext\r\nfrappe.ui.form.on('Lead Onboarding', {\r\n\r\n    // On refresh, if location is empty, attempt to auto-capture the user's current location.\r\n    refresh: function(frm) {\r\n        if (!frm.doc.location) {\r\n            if (navigator.geolocation) {\r\n                navigator.geolocation.getCurrentPosition(\r\n                    function(position) {\r\n                        // Format the latitude and longitude as desired.\r\n                        let lat = position.coords.latitude;\r\n                        let lon = position.coords.longitude;\r\n                        // You can later use these values with Google Maps API\r\n                        frm.set_value('location', lat + ', ' + lon);\r\n                    },\r\n                    function(error) {\r\n                        console.error(\"Geolocation error:\", error);\r\n                        frappe.msgprint(__(\"Unable to capture your current location.\"));\r\n                    }\r\n                );\r\n            } else {\r\n                frappe.msgprint(__(\"Geolocation is not supported by your browser.\"));\r\n            }\r\n        }\r\n    },\r\n\r\n    // After the document is saved, create a new Lead record with the same information.\r\n    after_save: function(frm) {\r\n\r\n        // Prepare a new Lead document using the mapped fields.\r\n        // Adjust the field names as per your actual Lead doctype.\r\n        let lead_doc = {\r\n            doctype: \"Lead\",\r\n            first_name: frm.doc.first_name,\r\n            last_name: frm.doc.last_name,\r\n            job_title: frm.doc.job_title,\r\n            state: frm.doc.state,\r\n            lead_type: frm.doc.lead_type,\r\n            location: frm.doc.location,\r\n            // Contact section mapping\r\n            mobile_no: frm.doc.mobile_number,   // Ensure this field exists on the Lead\r\n            phone: frm.doc.phone,\r\n            whatsapp: frm.doc.whatsapp,\r\n            // Organization section mapping\r\n            organization: frm.doc.organization_name,\r\n            industry: frm.doc.industry,\r\n            no_of_employees: frm.doc.no_of_employees,\r\n            market_segment: frm.doc.market_segment,\r\n            // Address section mapping\r\n            city: frm.doc.city,\r\n            address: frm.doc.address\r\n        };\r\n\r\n        // Insert the Lead document using the frappe.call to the server.\r\n        frappe.call({\r\n            method: \"frappe.client.insert\",\r\n            args: {\r\n                doc: lead_doc\r\n            },\r\n            callback: function(r) {\r\n                if(r.exc) {\r\n                    frappe.msgprint(__(\"There was an error creating the Lead.\"));\r\n                } else {\r\n                    frappe.msgprint(__(\"Lead created successfully.\"));\r\n                }\r\n            }\r\n        });\r\n    }\r\n});\r\n",
+  "view": "Form"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Client Script",
+  "dt": "Lead Onboarding",
+  "enabled": 1,
+  "modified": "2025-03-04 12:24:59.468585",
+  "module": "Gpay",
+  "name": "Lead Onboarding Script",
+  "script": "frappe.ui.form.on('Lead Onboarding', {\n    latitude: function(frm) {\n        update_map_location(frm);\n    },\n    longitude: function(frm) {\n        update_map_location(frm);\n    },\n    map_location: function(frm) {\n        update_lat_long(frm);\n    }\n});\n\nfunction update_map_location(frm) {\n    if (frm.doc.latitude && frm.doc.longitude) {\n        let geojson = {\n            \"type\": \"FeatureCollection\",\n            \"features\": [{\n                \"type\": \"Feature\",\n                \"properties\": {},\n                \"geometry\": {\n                    \"type\": \"Point\",\n                    \"coordinates\": [parseFloat(frm.doc.longitude), parseFloat(frm.doc.latitude)]\n                }\n            }]\n        };\n        console.log(JSON.stringify(geojson))\n        frm.set_value('map_location', JSON.stringify(geojson));\n    }\n}\n\nfunction update_lat_long(frm) {\n    if (frm.doc.map_location) {\n        try {\n            let geojson = JSON.parse(frm.doc.map_location);\n            if (geojson.features && geojson.features.length > 0) {\n                let coordinates = geojson.features[0].geometry.coordinates;\n                frm.set_value('longitude', coordinates[0]);\n                frm.set_value('latitude', coordinates[1]);\n            }\n        } catch (error) {\n            console.error(\"Invalid GeoJSON format:\", error);\n        }\n    }\n}\n",
+  "view": "Form"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Client Script",
+  "dt": "Lead",
+  "enabled": 1,
+  "modified": "2025-03-04 12:28:11.184716",
+  "module": "Gpay",
+  "name": "Lead Script",
+  "script": "frappe.ui.form.on('Lead', {\n    custom_latitude: function(frm) {\n        update_map_location(frm);\n    },\n    custom_longitude: function(frm) {\n        update_map_location(frm);\n    },\n    custom_map_location: function(frm) {\n        update_lat_long(frm);\n    }\n});\n\nfunction update_map_location(frm) {\n    if (frm.doc.custom_latitude && frm.doc.custom_longitude) {\n        let geojson = {\n            \"type\": \"FeatureCollection\",\n            \"features\": [{\n                \"type\": \"Feature\",\n                \"properties\": {},\n                \"geometry\": {\n                    \"type\": \"Point\",\n                    \"coordinates\": [parseFloat(frm.doc.custom_longitude), parseFloat(frm.doc.custom_latitude)]\n                }\n            }]\n        };\n        frm.set_value('custom_map_location', JSON.stringify(geojson));\n    }\n}\n\nfunction update_lat_long(frm) {\n    if (frm.doc.custom_map_location) {\n        try {\n            let geojson = JSON.parse(frm.doc.custom_map_location);\n            if (geojson.features && geojson.features.length > 0) {\n                let coordinates = geojson.features[0].geometry.coordinates;\n                frm.set_value('custom_longitude', coordinates[0]);\n                frm.set_value('custom_latitude', coordinates[1]);\n            }\n        } catch (error) {\n            console.error(\"Invalid GeoJSON format:\", error);\n        }\n    }\n}\n",
+  "view": "Form"
+ }
+]
